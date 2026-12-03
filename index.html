@@ -1,152 +1,281 @@
 <!doctype html>
-<html lang="vi">
+<html lang="ro">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Sắp xếp ảnh xưởng</title>
+  <title>Sortare fotografii atelier</title>
   <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
   <style>
-    body { font: 16px Arial, sans-serif; max-width: 1100px; margin: 32px auto; padding: 0 16px; }
-    button, input { margin: 8px 6px 8px 0; padding: 10px; }
-    .grid { display: grid; grid-template-columns: repeat(auto-fill,minmax(170px,1fr)); gap: 12px; }
-    .card { border: 1px solid #ccc; padding: 8px; overflow-wrap: anywhere; }
-    .card img { width: 100%; height: 140px; object-fit: contain; background: #eee; }
-    #status { margin: 12px 0; }
+    body { font: 16px Arial, sans-serif; max-width: 1200px; margin: 25px auto; padding: 0 16px; color: #222; }
+    button, select, input { margin: 5px; padding: 9px; }
+    button { cursor: pointer; }
+    .bara { margin: 14px 0; padding: 12px; background: #f2f4f6; border-radius: 8px; }
+    .galerie { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; }
+    .card { border: 1px solid #ccc; border-radius: 8px; padding: 9px; overflow-wrap: anywhere; }
+    .card img { width: 100%; height: 150px; object-fit: contain; background: #eee; }
+    .nume { font-size: 13px; margin: 6px 0; }
+    #mesaj { padding: 10px 0; }
+    h2 { margin-top: 28px; }
   </style>
 </head>
 <body>
-  <h1>Sắp xếp ảnh xưởng</h1>
-  <p>Chọn ảnh để phân loại theo hướng, chọn hai ảnh rồi tạo một ảnh ghép.</p>
+  <h1>Sortare fotografii atelier</h1>
+  <p>Alege fotografiile. Aplicația le sortează după orientare; apoi atribuie manual fiecare fotografie unui album.</p>
 
-  <input id="files" type="file" accept="image/*" multiple>
-  <button id="vertical">Chỉ xem ảnh dọc</button>
-  <button id="horizontal">Chỉ xem ảnh ngang</button>
-  <button id="all">Xem tất cả</button>
-  <button id="make">Ghép các cặp đã chọn</button>
-  <button id="download">Tải ảnh ghép ZIP</button>
+  <div class="bara">
+    <label for="fisiere"><strong>Încarcă fotografii:</strong></label>
+    <input id="fisiere" type="file" accept="image/*" multiple>
+    <button id="descarcaToate">Descarcă toate fotografiile ZIP</button>
+  </div>
 
-  <div id="status">Chưa tải ảnh.</div>
-  <div id="gallery" class="grid"></div>
+  <div class="bara">
+    <h2>Fotografii verticale</h2>
+    <button data-select="vertical">Selectează toate fotografiile verticale</button>
+    <button data-clear="vertical">Deselectează fotografiile verticale</button>
+    <button data-download="vertical">Descarcă fotografiile verticale ZIP</button>
+
+    <h2>Fotografii orizontale</h2>
+    <button data-select="orizontal">Selectează toate fotografiile orizontale</button>
+    <button data-clear="orizontal">Deselectează fotografiile orizontale</button>
+    <button data-download="orizontal">Descarcă fotografiile orizontale ZIP</button>
+  </div>
+
+  <div class="bara">
+    <h2>Albume și colaje</h2>
+    <button data-select="lucru">Selectează toate fotografiile din „În timpul lucrării”</button>
+    <button data-download="lucru">Descarcă albumul „În timpul lucrării” ZIP</button>
+    <br>
+    <button data-select="final">Selectează toate fotografiile din „Lucrare finală”</button>
+    <button data-download="final">Descarcă albumul „Lucrare finală” ZIP</button>
+    <br>
+    <button id="colaj">Creează colaj din fotografiile selectate</button>
+    <button id="descarcaColaje">Descarcă toate colajele ZIP</button>
+    <p>În fiecare colaj, prima fotografie selectată este în stânga, iar a doua în dreapta.</p>
+  </div>
+
+  <div id="mesaj">Încarcă fotografiile pentru a începe.</div>
+  <div id="galerie" class="galerie"></div>
 
 <script>
-const input = document.querySelector("#files");
-const gallery = document.querySelector("#gallery");
-const status = document.querySelector("#status");
-let photos = [];
-let collages = [];
-let filter = "all";
+const input = document.querySelector("#fisiere");
+const galerie = document.querySelector("#galerie");
+const mesaj = document.querySelector("#mesaj");
+
+let fotografii = [];
+let colaje = [];
 
 input.addEventListener("change", async () => {
-  photos = [];
-  collages = [];
-  gallery.innerHTML = "";
-  status.textContent = "Đang đọc ảnh…";
+  fotografii = [];
+  colaje = [];
+  galerie.innerHTML = "";
+  mesaj.textContent = "Se încarcă fotografiile…";
 
-  for (const file of input.files) {
-    if (!file.type.startsWith("image/")) continue;
+  for (const fisier of input.files) {
+    if (!fisier.type.startsWith("image/")) continue;
+
     try {
-      const url = URL.createObjectURL(file);
-      const image = new Image();
-      image.src = url;
-      await image.decode();
-      photos.push({ file, url, width: image.naturalWidth, height: image.naturalHeight });
-    } catch {
-      // Bỏ qua tệp ảnh bị lỗi hoặc không đọc được.
+      const url = URL.createObjectURL(fisier);
+      const imagine = new Image();
+      imagine.src = url;
+      await imagine.decode();
+
+      fotografii.push({
+        fisier,
+        url,
+        latime: imagine.naturalWidth,
+        inaltime: imagine.naturalHeight,
+        orientare: imagine.naturalHeight > imagine.naturalWidth ? "vertical" : "orizontal",
+        album: "nesortat"
+      });
+    } catch (eroare) {
+      console.warn("Imagine imposibil de citit:", fisier.name);
     }
   }
-  render();
+
+  afiseazaFotografii();
 });
 
-function render() {
-  gallery.innerHTML = "";
-  const shown = photos.filter(p =>
-    filter === "all" ||
-    (filter === "vertical" && p.height > p.width) ||
-    (filter === "horizontal" && p.width >= p.height)
-  );
-
-  for (const p of shown) {
-    const card = document.createElement("label");
-    card.className = "card";
-    card.innerHTML = `<img src="${p.url}" alt=""><br>
-      <input type="checkbox" class="pick" data-name="${escapeHtml(p.file.name)}">
-      ${escapeHtml(p.file.name)}<br>${p.width} × ${p.height}`;
-    gallery.appendChild(card);
-  }
-  status.textContent = `${photos.length} ảnh đã tải; đang hiển thị ${shown.length}. Chọn đúng 2 ảnh cho mỗi lần ghép.`;
-}
-
 function escapeHtml(text) {
-  return text.replace(/[&<>"']/g, c => ({
-    "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;"
-  }[c]));
+  return text.replace(/[&<>"']/g, caracter => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+  }[caracter]));
 }
 
-document.querySelector("#vertical").onclick = () => { filter = "vertical"; render(); };
-document.querySelector("#horizontal").onclick = () => { filter = "horizontal"; render(); };
-document.querySelector("#all").onclick = () => { filter = "all"; render(); };
+function afiseazaFotografii() {
+  galerie.innerHTML = "";
 
-document.querySelector("#make").onclick = async () => {
-  const chosen = [...document.querySelectorAll(".pick:checked")];
-  if (chosen.length !== 2) {
-    status.textContent = "Hãy chọn đúng 2 ảnh cho mỗi lần ghép.";
+  fotografii.forEach((foto, index) => {
+    const card = document.createElement("div");
+    card.className = "card";
+    card.innerHTML = `
+      <img src="${foto.url}" alt="">
+      <div class="nume">${escapeHtml(foto.fisier.name)}</div>
+      <div>${foto.latime} × ${foto.inaltime} — ${foto.orientare}</div>
+      <label>
+        Album:
+        <select data-album="${index}">
+          <option value="nesortat">Nesortat</option>
+          <option value="lucru">În timpul lucrării</option>
+          <option value="final">Lucrare finală</option>
+          <option value="schita">Schiță / CAD — verifică manual</option>
+        </select>
+      </label>
+      <br>
+      <label><input type="checkbox" class="selectie" data-index="${index}"> Selectează pentru descărcare/colaj</label>
+    `;
+    galerie.appendChild(card);
+  });
+
+  document.querySelectorAll("[data-album]").forEach(select => {
+    select.value = fotografii[Number(select.dataset.album)].album;
+    select.addEventListener("change", () => {
+      fotografii[Number(select.dataset.album)].album = select.value;
+    });
+  });
+
+  mesaj.textContent = `Au fost încărcate ${fotografii.length} fotografii. Orientarea a fost sortată automat.`;
+}
+
+function selectate() {
+  return [...document.querySelectorAll(".selectie:checked")]
+    .map(casuta => fotografii[Number(casuta.dataset.index)]);
+}
+
+function descarca(blob, nume) {
+  const link = document.createElement("a");
+  const url = URL.createObjectURL(blob);
+  link.href = url;
+  link.download = nume;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1500);
+}
+
+async function descarcaZip(lista, numeZip) {
+  if (!lista.length) {
+    mesaj.textContent = "Nu există fotografii în această selecție.";
     return;
   }
 
-  const selected = chosen.map(box => photos.find(p => p.file.name === box.dataset.name));
+  const zip = new JSZip();
+  lista.forEach((foto, index) => {
+    const nume = foto.fisier.name || `fotografie-${index + 1}.jpg`;
+    zip.file(nume, foto.fisier);
+  });
+
+  const blob = await zip.generateAsync({ type: "blob" });
+  descarca(blob, numeZip);
+  mesaj.textContent = `Arhiva ${numeZip} a fost pregătită.`;
+}
+
+document.querySelectorAll("[data-select]").forEach(buton => {
+  buton.addEventListener("click", () => {
+    const tip = buton.dataset.select;
+    const lista = tip === "vertical" || tip === "orizontal"
+      ? fotografii.filter(f => f.orientare === tip)
+      : fotografii.filter(f => f.album === tip);
+
+    document.querySelectorAll(".selectie").forEach(casuta => {
+      const foto = fotografii[Number(casuta.dataset.index)];
+      casuta.checked = lista.includes(foto);
+    });
+    mesaj.textContent = `Au fost selectate ${lista.length} fotografii.`;
+  });
+});
+
+document.querySelectorAll("[data-clear]").forEach(buton => {
+  buton.addEventListener("click", () => {
+    const tip = buton.dataset.clear;
+    document.querySelectorAll(".selectie").forEach(casuta => {
+      if (fotografii[Number(casuta.dataset.index)].orientare === tip) {
+        casuta.checked = false;
+      }
+    });
+  });
+});
+
+document.querySelectorAll("[data-download]").forEach(buton => {
+  buton.addEventListener("click", () => {
+    const tip = buton.dataset.download;
+    const lista = tip === "vertical" || tip === "orizontal"
+      ? fotografii.filter(f => f.orientare === tip)
+      : fotografii.filter(f => f.album === tip);
+
+    descarcaZip(lista, `${tip}.zip`);
+  });
+});
+
+document.querySelector("#descarcaToate").addEventListener("click", () => {
+  descarcaZip(fotografii, "toate-fotografiile.zip");
+});
+
+document.querySelector("#colaj").addEventListener("click", async () => {
+  const lista = selectate();
+
+  if (lista.length !== 2) {
+    mesaj.textContent = "Pentru un colaj selectează exact două fotografii: una „În timpul lucrării” și una „Lucrare finală”.";
+    return;
+  }
+
+  const fotoLucru = lista.find(f => f.album === "lucru");
+  const fotoFinal = lista.find(f => f.album === "final");
+
+  if (!fotoLucru || !fotoFinal) {
+    mesaj.textContent = "Atribuie o fotografie albumului „În timpul lucrării” și una albumului „Lucrare finală”, apoi selectează-le.";
+    return;
+  }
+
   try {
+    const stanga = await incarcaImagine(fotoLucru.url);
+    const dreapta = await incarcaImagine(fotoFinal.url);
     const canvas = document.createElement("canvas");
-    const left = await loadImage(selected[0].url);
-    const right = await loadImage(selected[1].url);
-    const height = 900, gap = 8, width = 1400;
-    canvas.width = width;
-    canvas.height = height;
+    canvas.width = 1600;
+    canvas.height = 900;
 
     const ctx = canvas.getContext("2d");
     ctx.fillStyle = "#fff";
-    ctx.fillRect(0, 0, width, height);
-    drawFit(ctx, left, 0, 0, width / 2 - gap, height);
-    drawFit(ctx, right, width / 2 + gap, 0, width / 2 - gap, height);
-    ctx.fillStyle = "#333";
-    ctx.fillRect(width / 2 - gap, 0, gap * 2, height);
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    potriveste(ctx, stanga, 0, 0, 790, 900);
+    potriveste(ctx, dreapta, 810, 0, 790, 900);
+
+    ctx.fillStyle = "#222";
+    ctx.fillRect(790, 0, 20, 900);
 
     const blob = await new Promise(resolve => canvas.toBlob(resolve, "image/jpeg", 0.92));
-    collages.push({ name: `collage-${collages.length + 1}.jpg`, blob });
-    status.textContent = `Đã tạo ${collages.length} ảnh ghép. Ảnh đầu tiên là ảnh bên trái.`;
+    colaje.push({ nume: `colaj-${colaje.length + 1}.jpg`, blob });
+    mesaj.textContent = `Colaj creat. În stânga: etapa de lucru. În dreapta: lucrarea finală. Total colaje: ${colaje.length}.`;
   } catch {
-    status.textContent = "Không thể tạo ảnh ghép từ cặp ảnh đã chọn.";
+    mesaj.textContent = "Nu s-a putut crea colajul pentru fotografiile selectate.";
   }
-};
+});
 
-function loadImage(url) {
+function incarcaImagine(url) {
   return new Promise((resolve, reject) => {
-    const img = new Image();
-    img.onload = () => resolve(img);
-    img.onerror = reject;
-    img.src = url;
+    const imagine = new Image();
+    imagine.onload = () => resolve(imagine);
+    imagine.onerror = reject;
+    imagine.src = url;
   });
 }
 
-function drawFit(ctx, img, x, y, w, h) {
-  const scale = Math.min(w / img.width, h / img.height);
-  const dw = img.width * scale, dh = img.height * scale;
-  ctx.drawImage(img, x + (w - dw) / 2, y + (h - dh) / 2, dw, dh);
+function potriveste(ctx, imagine, x, y, latime, inaltime) {
+  const scara = Math.min(latime / imagine.width, inaltime / imagine.height);
+  const w = imagine.width * scara;
+  const h = imagine.height * scara;
+  ctx.drawImage(imagine, x + (latime - w) / 2, y + (inaltime - h) / 2, w, h);
 }
 
-document.querySelector("#download").onclick = async () => {
-  if (!collages.length) {
-    status.textContent = "Chưa có ảnh ghép để tải xuống.";
+document.querySelector("#descarcaColaje").addEventListener("click", async () => {
+  if (!colaje.length) {
+    mesaj.textContent = "Nu există colaje de descărcat.";
     return;
   }
+
   const zip = new JSZip();
-  for (const item of collages) zip.file(item.name, item.blob);
+  colaje.forEach(colaj => zip.file(colaj.nume, colaj.blob));
   const blob = await zip.generateAsync({ type: "blob" });
-  const link = document.createElement("a");
-  link.href = URL.createObjectURL(blob);
-  link.download = "anh-ghep.zip";
-  link.click();
-  URL.revokeObjectURL(link.href);
-};
+  descarca(blob, "colaje-lucrare.zip");
+});
 </script>
 </body>
 </html>
